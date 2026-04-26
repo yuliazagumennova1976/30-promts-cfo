@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<!-- saved from url=(0012)about:srcdoc -->
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+				
+				<meta name="viewport" content="width=device-width, initial-scale=1.0">
+				<style>
+					body {
+						background-color: white; /* Ensure the iframe has a white background */
+					}
+				</style>
+				<script>
+					var Z_CDN_WHITELIST = [
+						'cdn.jsdelivr.net',
+						'cdnjs.cloudflare.com',
+						'cdn.tailwindcss.com',
+						'unpkg.com',
+						'fonts.googleapis.com',
+						'd3js.org',
+						'cdn.babylonjs.com',
+						'html2canvas.hertzen.com',
+						'code.jquery.com',
+						'cdn.datatables.net',
+						'kit.fontawesome.com',
+						'code.createjs.com',
+						'cdn.plot.ly',
+						'fonts.gstatic.com',
+						'www.rgraph.net',
+						'api.mapbox.com',
+						'polyfill.io',
+						'cdn.quilljs.com',
+						'picsum.photos',
+						'esm.sh'
+					];
+
+					function z_isUrlInWhitelist(url) {
+						if (!url || typeof url !== 'string') {
+							return false;
+						}
+						try {
+							const urlObj = new URL(url);
+							const hostname = urlObj.hostname;
+							return Z_CDN_WHITELIST.some(domain => hostname === domain);
+						} catch (e) {
+							return false;
+						}
+					}
+
+						function z_proxyCdnUrl(url) {
+						if (!url || !url.startsWith('http')) {
+							return url;
+						}
+							if (!z_isUrlInWhitelist(url)) {
+							return url;
+						}
+						if (!url.startsWith('https://artifacts-cdn.chatglm.site/')) {
+							return 'https://artifacts-cdn.chatglm.site/' + url;
+						}
+						return url;
+					}
+					
+					// 增强版外部链接拦截 - 适合放在模板字符串中
+					document.addEventListener('click', function (ev) {
+						try {
+							const anchor = ev.target?.closest?.('a[href]') || null;
+							if (!anchor) return;
+
+							let href = anchor.getAttribute('href')?.trim() || '';
+							if (!href) return;
+
+							if (href.startsWith('javascript:')) return;
+
+							// 新需求：href="#" 的链接完全阻止跳转和任何行为
+							if (href === '#') {
+								ev.preventDefault();
+								return;
+							}
+
+							// 处理其他内部锚点（如 #about、#contact 等）
+							if (href.startsWith('#')) {
+								const rawId = href.slice(1);
+								if (!rawId) return;
+
+								const id = decodeURIComponent(rawId);
+								const target = 
+									document.getElementById(id) ||
+									document.querySelector('a[name="' + id.replace(/"/g, '\"') + '"]') ||
+									document.querySelector('[name="' + id.replace(/"/g, '\"') + '"]');
+
+								if (target && target.scrollIntoView) {
+									ev.preventDefault();
+									try {
+										history.pushState(null, '', href);
+									} catch (e) {}
+									target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+								}
+								return;
+							}
+
+							// 处理外部链接
+							let url;
+							try {
+								url = new URL(href, window.location.href);
+							} catch (e) {
+								return;
+							}
+
+							if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+							const isExternal = url.hostname !== window.location.hostname;
+
+							if (isExternal || anchor.getAttribute('target') === '_blank') {
+								ev.preventDefault();
+								window.open(url.toString(), '_blank', 'noopener,noreferrer');
+							}
+
+						} catch (e) {
+							// 出错时不阻止默认行为
+						}
+					}, true);
+
+					// 1. 暴力清除函数：从 DOM 层面抹除 onclick 属性
+					var Z_removeInlineOnclick = function () {
+						// 专门锁定 href="#" 且带有 onclick 的 a 标签
+						const targetedLinks = document.querySelectorAll('a[href="#"][onclick]');
+						for (let i = 0; i < targetedLinks.length; i++) {
+							targetedLinks[i].removeAttribute('onclick');
+							targetedLinks[i].onclick = null; // 确保 JS 层的赋值也被清理
+						}
+					};
+					// 3. 动态监测：防止页面通过异步加载重新生成带 onclick 的元素
+					var z_observer = new MutationObserver(function () {
+						Z_removeInlineOnclick();
+					});
+
+					z_observer.observe(document.documentElement, {
+						childList: true,
+						subtree: true,
+						attributes: true,
+						attributeFilter: ['onclick']
+					});
+
+					// 4. 初始化执行一次
+					Z_removeInlineOnclick();
+
+					const Z_rawCreateElement = document.createElement;
+
+					document.createElement = function (tagName, ...args) {
+						const el = Z_rawCreateElement.call(this, tagName, ...args);
+
+						if (tagName.toLowerCase() === 'script') {
+							const rawSetAttribute = el.setAttribute;
+							const rawGetAttribute = el.getAttribute;
+							let srcValue = '';
+							
+							el.setAttribute = function (name, value) {
+								if (name === 'src' && typeof value === 'string') {
+									value = z_proxyCdnUrl(value);
+									srcValue = value;
+								}
+								return rawSetAttribute.call(this, name, value);
+							};
+
+							Object.defineProperty(el, 'src', {
+								get: function() {
+									return srcValue || rawGetAttribute.call(this, 'src') || '';
+								},
+								set: function(value) {
+									if (typeof value === 'string') {
+										srcValue = z_proxyCdnUrl(value);
+										rawSetAttribute.call(this, 'src', srcValue);
+									} else {
+										srcValue = value;
+									}
+								},
+								configurable: true,
+								enumerable: true
+							});
+						}
+
+						if (tagName.toLowerCase() === 'link') {
+							const rawSetAttribute = el.setAttribute;
+							const rawGetAttribute = el.getAttribute;
+							let hrefValue = '';
+							
+							el.setAttribute = function (name, value) {
+								if (name === 'href' && typeof value === 'string') {
+									value = z_proxyCdnUrl(value);
+									hrefValue = value;
+								}
+								return rawSetAttribute.call(this, name, value);
+							};
+
+							Object.defineProperty(el, 'href', {
+								get: function() {
+									return hrefValue || rawGetAttribute.call(this, 'href') || '';
+								},
+								set: function(value) {
+									if (typeof value === 'string') {
+										hrefValue = z_proxyCdnUrl(value);
+										rawSetAttribute.call(this, 'href', hrefValue);
+									} else {
+										hrefValue = value;
+									}
+								},
+								configurable: true,
+								enumerable: true
+							});
+						}
+
+						return el;
+					};
+
+					const Z_OriginalXMLHttpRequest = window.XMLHttpRequest;
+					window.XMLHttpRequest = function (...args) {
+						const xhr = new Z_OriginalXMLHttpRequest(...args);
+						const rawOpen = xhr.open;
+
+						xhr.open = function (method, url, ...rest) {
+							if (typeof url === 'string') {
+								const methodUpper = (method || '').toUpperCase();
+								if (methodUpper === 'GET' && z_isUrlInWhitelist(url)) {
+									url = z_proxyCdnUrl(url);
+								}
+							}
+							return rawOpen.call(this, method, url, ...rest);
+						};
+
+						return xhr;
+					};
+
+					window.XMLHttpRequest.prototype = Z_OriginalXMLHttpRequest.prototype;
+					Object.setPrototypeOf(window.XMLHttpRequest, Z_OriginalXMLHttpRequest);
+
+					const z_originalFetch = window.fetch;
+					window.fetch = async function (...args) {
+						if (args.length > 0) {
+							let url = '';
+							let method = 'GET';
+							
+							if (typeof args[0] === 'string') {
+								url = args[0];
+								if (args[1] && args[1].method) {
+									method = args[1].method.toUpperCase();
+								}
+								if (method === 'GET' && z_isUrlInWhitelist(url)) {
+									args[0] = z_proxyCdnUrl(url);
+								}
+							} else if (args[0] instanceof Request) {
+								const originalUrl = args[0].url;
+								method = (args[0].method || 'GET').toUpperCase();
+								if (method === 'GET' && z_isUrlInWhitelist(originalUrl)) {
+									const proxiedUrl = z_proxyCdnUrl(originalUrl);
+									if (proxiedUrl !== originalUrl) {
+										args[0] = new Request(proxiedUrl, args[0]);
+									}
+								}
+							}
+						}
+						return z_originalFetch.apply(this, args);
+					};
+				</script>
+			</head>
+			<body>
+				
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Промт-банк для CFO — 30 запросов для финансового моделирования с AI</title>
+<link rel="preconnect" href="https://artifacts-cdn.chatglm.site/https://fonts.googleapis.com">
+<link href="https://artifacts-cdn.chatglm.site/https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&amp;family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Inter', sans-serif;
+  background-color: #0A1929;
+  color: #E2E8F0;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: #D4AF37; text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.container {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+/* HEADER */
+header {
+  padding: 60px 0 40px;
+  text-align: center;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.15);
+}
+header .tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #D4AF37;
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  padding: 6px 16px;
+  border-radius: 4px;
+  margin-bottom: 24px;
+}
+header h1 {
+  font-size: 34px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.25;
+  max-width: 800px;
+  margin: 0 auto 8px;
+}
+header h1 span {
+  color: #D4AF37;
+}
+.header-line {
+  width: 60px;
+  height: 3px;
+  background: #D4AF37;
+  margin: 20px auto 24px;
+  border-radius: 2px;
+}
+header .subtitle {
+  font-size: 16px;
+  color: #94A3B8;
+  max-width: 700px;
+  margin: 0 auto 20px;
+  line-height: 1.65;
+}
+header .intro {
+  font-size: 15px;
+  color: #CBD5E1;
+  max-width: 640px;
+  margin: 0 auto;
+  line-height: 1.7;
+  border-left: 3px solid #D4AF37;
+  padding-left: 16px;
+  text-align: left;
+}
+
+/* CATEGORIES */
+.categories { padding: 48px 0 20px; }
+.category { margin-bottom: 40px; }
+.category-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 16px;
+  padding-left: 14px;
+  border-left: 3px solid #D4AF37;
+}
+.prompt-card {
+  background: #1E293B;
+  border-radius: 12px;
+  padding: 20px 24px;
+  margin-bottom: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+  position: relative;
+}
+.prompt-number {
+  font-size: 12px;
+  font-weight: 600;
+  color: #D4AF37;
+  margin-bottom: 8px;
+  letter-spacing: 0.5px;
+}
+.prompt-text {
+  font-family: 'Fira Code', 'Consolas', monospace;
+  font-size: 14px;
+  color: #CBD5E1;
+  line-height: 1.7;
+  padding-right: 50px;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+.copy-btn {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: #0A1929;
+  color: #D4AF37;
+  border: 1px solid #D4AF37;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+.copy-btn:hover {
+  background: #D4AF37;
+  color: #0A1929;
+}
+.copy-btn:active { transform: scale(0.96); }
+
+/* TOAST */
+.toast {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: #D4AF37;
+  color: #0A1929;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 28px;
+  border-radius: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  z-index: 1000;
+}
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* HOW TO USE */
+.how-to-use {
+  padding: 48px 0;
+  border-top: 1px solid rgba(212, 175, 55, 0.15);
+  border-bottom: 1px solid rgba(212, 175, 55, 0.15);
+}
+.how-to-use h2 {
+  font-size: 22px;
+  font-weight: 700;
+  color: #ffffff;
+  text-align: center;
+  margin-bottom: 32px;
+}
+.steps {
+  display: flex;
+  gap: 20px;
+}
+.step {
+  flex: 1;
+  background: #1E293B;
+  border-radius: 12px;
+  padding: 24px;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+}
+.step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(212, 175, 55, 0.12);
+  color: #D4AF37;
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+.step h3 {
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff;
+  margin-bottom: 8px;
+}
+.step p {
+  font-size: 13px;
+  color: #94A3B8;
+  line-height: 1.6;
+}
+
+/* ABOUT */
+.about {
+  padding: 48px 0;
+}
+.about-card {
+  background: #F8F9FC;
+  border-radius: 12px;
+  padding: 36px;
+  color: #1E293B;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+}
+.about-card h2 {
+  font-size: 22px;
+  font-weight: 700;
+  color: #0A1929;
+  margin-bottom: 12px;
+}
+.about-card .about-text {
+  font-size: 15px;
+  color: #475569;
+  line-height: 1.7;
+  margin-bottom: 20px;
+}
+.about-card .about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+.about-card .about-links a {
+  color: #B8941F;
+  font-weight: 600;
+  font-size: 14px;
+}
+.about-card .about-links a:hover { color: #D4AF37; }
+.subscribe-block {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid #E2E8F0;
+}
+.subscribe-btn {
+  display: inline-block;
+  background: #D4AF37;
+  color: #0A1929;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 12px 28px;
+  border-radius: 8px;
+  transition: background 0.2s ease;
+}
+.subscribe-btn:hover {
+  background: #E8C547;
+  text-decoration: none;
+}
+
+/* FOOTER */
+footer {
+  padding: 28px 0;
+  border-top: 1px solid rgba(212, 175, 55, 0.1);
+  text-align: center;
+}
+footer p {
+  font-size: 13px;
+  color: #64748B;
+}
+footer a { color: #D4AF37; }
+
+/* RESPONSIVE */
+@media (max-width: 700px) {
+  header { padding: 40px 0 28px; }
+  header h1 { font-size: 24px; }
+  header .subtitle { font-size: 14px; }
+  header .intro { font-size: 14px; }
+  .categories { padding: 32px 0 16px; }
+  .category-title { font-size: 17px; }
+  .prompt-card { padding: 16px 18px; }
+  .prompt-text { font-size: 13px; padding-right: 44px; }
+  .copy-btn { padding: 5px 8px; font-size: 11px; top: 14px; right: 14px; }
+  .steps { flex-direction: column; }
+  .how-to-use, .about { padding: 36px 0; }
+  .about-card { padding: 24px; }
+  .about-card h2 { font-size: 19px; }
+}
+</style>
+
+
+
+<!-- TOAST -->
+<div class="toast" id="toast">Скопировано!</div>
+
+<div class="container">
+
+  <!-- HEADER -->
+  <header>
+    <div class="tag">Лид-магнит для CFO</div>
+    <h1>Промт-банк для CFO: <span>30 готовых запросов</span> для финансового моделирования с AI</h1>
+    <div class="header-line"></div>
+    <p class="subtitle">Используйте эти промты с GLM-4.5, ChatGPT, DeepSeek или любым другим AI-ассистентом. Скопируйте и вставьте — получите готовый анализ, прогноз или отчёт.</p>
+    <p class="intro">Этот промт-банк — результат моей практической работы на стыке финансов и искусственного интеллекта. Каждый запрос проверен на реальных задачах: от прогнозирования cash flow до построения дашбордов для совета директоров. Берите, адаптируйте под свою ситуацию — и экономьте часы работы.<br><br>— <strong>Юлия Загумённова</strong>, эксперт по AI &amp; Finance</p>
+  </header>
+
+  <!-- CATEGORIES -->
+  <section class="categories">
+
+    <!-- Категория 1 -->
+    <div class="category">
+      <h2 class="category-title">1. Прогнозирование и бюджетирование</h2>
+
+      <div class="prompt-card">
+        <div class="prompt-number">1.1</div>
+        <div class="prompt-text">Построй прогноз денежного потока (DCF) на 6 месяцев на основе следующих данных: [вставьте данные]. Используй ставку дисконтирования 15%.</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">1.2</div>
+        <div class="prompt-text">Создай трёхсценарный прогноз выручки (оптимистичный, базовый, пессимистичный) для компании с текущим ростом X% в месяц, сезонностью Y% и рыночным трендом Z%.</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">1.3</div>
+        <div class="prompt-text">Рассчитай, сколько нужно инвестировать в маркетинг, чтобы достичь EBITDA в X млн ₽ через 6 месяцев. Используй модель маржинальности на клиента (CAC/LTV).</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">1.4</div>
+        <div class="prompt-text">Построй бюджет движения денежных средств (Cash Flow Budget) на квартал, если дебиторская задолженность оборачивается за 45 дней, кредиторская — за 30 дней.</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">1.5</div>
+        <div class="prompt-text">Спрогнозируй точку безубыточности нового продукта с учётом постоянных расходов Y млн ₽ и переменных расходов Z ₽ на единицу.</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+    </div>
+
+    <!-- Категория 2 -->
+    <div class="category">
+      <h2 class="category-title">2. Оценка эффективности и KPI</h2>
+
+      <div class="prompt-card">
+        <div class="prompt-number">2.1</div>
+        <div class="prompt-text">Рассчитай ROE, ROA и ROS по следующим данным отчёта о прибылях и убытках: [вставьте данные]. Сравни с медианой по индустрии [название индустрии].</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">2.2</div>
+        <div class="prompt-text">Проанализируй динамику EBITDA за последние 4 квартала. Выдели основные драйверы роста и факторы снижения.</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">2.3</div>
+        <div class="prompt-text">Рассчитай оборотный капитал (Working Capital) и его компоненты: запасы, дебиторка, кредиторка. Оцени цикл конверсии денежных средств (CCC).</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">2.4</div>
+        <div class="prompt-text">Построй декомпозицию ROE по формуле Дюпона. Где у компании слабые места?</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">2.5</div>
+        <div class="prompt-text">Рассчитай NPS, CAC, LTV и Churn Rate на основе следующих данных о клиентах: [вставьте данные]. Оцени экономику единицы (Unit Economics).</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+    </div>
+
+    <!-- Категория 3 -->
+    <div class="category">
+      <h2 class="category-title">3. Оценка рисков и долговая нагрузка</h2>
+
+      <div class="prompt-card">
+        <div class="prompt-number">3.1</div>
+        <div class="prompt-text">Оцени ковенанты по кредитному договору: долг/EBITDA, ICR (покрытие процентов). При каких условиях компания нарушит ковенанты?</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">3.2</div>
+        <div class="prompt-text">Построй матрицу чувствительности EBITDA к изменению выручки на ±10%, себестоимости на ±5% и OPEX на ±10%.</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">3.3</div>
+        <div class="prompt-text">Рассчитай вероятность дефолта по модели Альтмана (Z-score) для производственной компании с показателями: [вставьте данные].</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">3.4</div>
+        <div class="prompt-text">Проведи стресс-тест ликвидности: что будет с Current Ratio и Quick Ratio, если дебиторка задержится на 30 дней, а выручка упадёт на 20%?</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">3.5</div>
+        <div class="prompt-text">Оцени долговую нагрузку: какой максимальный кредит может взять компания, чтобы долг/EBITDA не превышал 2.5x?</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+    </div>
+
+    <!-- Категория 4 -->
+    <div class="category">
+      <h2 class="category-title">4. Инвестиционный анализ и M&amp;A</h2>
+
+      <div class="prompt-card">
+        <div class="prompt-number">4.1</div>
+        <div class="prompt-text">Рассчитай NPV, IRR и Payback Period для инвестиционного проекта с первоначальными вложениями X млн ₽ и следующими денежными потоками: [вставьте данные].</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">4.2</div>
+        <div class="prompt-text">Оцени стоимость бизнеса методом дисконтированных денежных потоков (DCF) при ставке дисконтирования 18% и терминальном росте 3%.</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">4.3</div>
+        <div class="prompt-text">Проведи сравнительный анализ мультипликаторов (EV/EBITDA, P/E, P/S) для целевой компании и её публичных аналогов.</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">4.4</div>
+        <div class="prompt-text">Рассчитай эффект от сделки M&amp;A: синергия, разводнение EPS, новая долговая нагрузка.</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">4.5</div>
+        <div class="prompt-text">Оцени инвестиционную привлекательность стартапа: какие метрики важнее всего для Seed-раунда?</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+    </div>
+
+    <!-- Категория 5 -->
+    <div class="category">
+      <h2 class="category-title">5. AI для финансового моделирования</h2>
+
+      <div class="prompt-card">
+        <div class="prompt-number">5.1</div>
+        <div class="prompt-text">Как с помощью AI автоматизировать сверку банковских выписок и учёт первичных документов? Опиши архитектуру решения.</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">5.2</div>
+        <div class="prompt-text">Создай промт для еженедельного автоматического отчёта по ключевым финансовым метрикам (Revenue, GM, EBITDA, Cash Runway).</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">5.3</div>
+        <div class="prompt-text">Как использовать LLM (GLM-4.5, GPT-4) для анализа договоров и поиска финансовых рисков в условиях?</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">5.4</div>
+        <div class="prompt-text">Построй модель прогнозирования оттока клиентов (churn) на основе исторических данных. Какие признаки использовать?</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">5.5</div>
+        <div class="prompt-text">Опиши, как AI-агент может управлять кредитным контролем и автоматически отправлять напоминания дебиторам.</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+    </div>
+
+    <!-- Категория 6 -->
+    <div class="category">
+      <h2 class="category-title">6. Управленческая отчётность и дашборды</h2>
+
+      <div class="prompt-card">
+        <div class="prompt-number">6.1</div>
+        <div class="prompt-text">Спроектируй дашборд для CEO: какие 7 финансовых метрик должны быть на главном экране?</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">6.2</div>
+        <div class="prompt-text">Напиши структуру ежемесячного отчёта для совета директоров: финансовые результаты, KPI, риски, план действий.</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">6.3</div>
+        <div class="prompt-text">Как визуализировать Cash Conversion Cycle (CCC) в дашборде? Какие графики самые информативные?</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">6.4</div>
+        <div class="prompt-text">Создай шаблон отчёта о движении денежных средств (ODDS) с группировкой по операционной, инвестиционной и финансовой деятельности.</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-number">6.5</div>
+        <div class="prompt-text">Построй систему раннего предупреждения (Early Warning System): какие 5 триггеров должны вызывать немедленный сигнал CFO?</div>
+        <button class="copy-btn" onclick="copyPrompt(this)">Копировать</button>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- HOW TO USE -->
+  <section class="how-to-use">
+    <h2>Как использовать промты</h2>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <h3>Скопируйте промт</h3>
+        <p>Нажмите кнопку «Копировать» рядом с нужным запросом — текст попадёт в буфер обмена.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <h3>Вставьте в AI</h3>
+        <p>Откройте ChatGPT, GLM-4.5, DeepSeek или другой ассистент. Вставьте промт и добавьте свои данные.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <h3>Получите результат</h3>
+        <p>AI выдаст структурированный анализ, таблицу или модель. При необходимости уточните запрос.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  <section class="about">
+    <div class="about-card">
+      <h2>Обо мне</h2>
+      <p class="about-text">Юлия Загумённова — эксперт на стыке финансов и искусственного интеллекта. Помогаю CEO, собственникам и финансовым директорам внедрять AI-инструменты в финансовое моделирование, отчётность и принятие решений. Практический фокус — без воды, только рабочие решения.</p>
+      <div class="about-links">
+        <a href="https://fin-ai-glance.lovable.app/" target="_blank" rel="noopener noreferrer">→ Сайт</a>
+        <a href="https://t.me/YZagumennova" target="_blank" rel="noopener noreferrer">→ Telegram</a>
+      </div>
+      <div class="subscribe-block">
+        <a href="https://t.me/julia_finance_ai" target="_blank" rel="noopener noreferrer" class="subscribe-btn">Подписаться на канал</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <p>© Юлия Загумённова | <a href="https://t.me/julia_finance_ai" target="_blank" rel="noopener noreferrer">AI &amp; Finance | CFO-решения</a></p>
+  </footer>
+
+</div>
+
+<script>
+let toastTimer = null;
+
+function copyPrompt(btn) {
+  const card = btn.closest('.prompt-card');
+  const textEl = card.querySelector('.prompt-text');
+  const text = textEl.textContent.trim();
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast()).catch(() => fallbackCopy(text));
+  } else {
+    fallbackCopy(text);
+  }
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.left = '-9999px';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); showToast(); } catch(e) {}
+  document.body.removeChild(ta);
+}
+
+function showToast() {
+  const toast = document.getElementById('toast');
+  if (toastTimer) clearTimeout(toastTimer);
+  toast.classList.add('show');
+  toastTimer = setTimeout(() => { toast.classList.remove('show'); }, 1500);
+}
+</script>
+
+
+
+			
+		
+</body></html>
